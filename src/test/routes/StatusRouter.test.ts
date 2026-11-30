@@ -162,6 +162,32 @@ describe("Status Router Legacy Routes", function () {
         expect(query.sim).to.be.true;
     });
 
+    it("contest status filters the problem by contest number (num), not problem_id", async function () {
+        // 比赛状态页的问题下拉框传的是题号 num（0 = A）
+        for (const url of ["/status/2/2026011779/null/null/0/2328", "/status/2/2026011779/null/null/0/2328/0", "/status/2/2026011779/null/null/0/2328/0/1"]) {
+            await request(app).get(url).expect(200);
+            const query = statusServiceStub.getStatusList.lastCall.args[1];
+            expect(query.contest_id, url).to.equal(2328);
+            expect(query.num, url).to.equal(2);
+            const pid = Array.isArray(query.problem_id) ? query.problem_id[0] : query.problem_id;
+            expect(pid, url).to.be.undefined;
+            expect(query.user_id, url).to.equal("2026011779");
+        }
+        await request(app).get("/status/0/null/null/null/0/2328").expect(200);
+        expect(statusServiceStub.getStatusList.lastCall.args[1].num).to.equal(0);
+    });
+
+    it("problem-set status (no contest) still filters by problem_id", async function () {
+        await request(app).get("/status/1000/null/null/null/0/1").expect(200);
+        const query = statusServiceStub.getStatusList.lastCall.args[1];
+        expect(query.problem_id).to.equal(1000);
+        expect(query.num).to.be.undefined;
+        await request(app).get("/status/1000/null/null/null/0/0/1").expect(200);
+        const q2 = statusServiceStub.getStatusList.lastCall.args[1];
+        expect(q2.problem_id[0]).to.equal(1000);
+        expect(q2.num).to.be.undefined;
+    });
+
     it("should handle the user reported failing case (7 params with 0s)", async function () {
         // /api/status/null/2016011253/null/null/0/0/0
         const res = await request(app)

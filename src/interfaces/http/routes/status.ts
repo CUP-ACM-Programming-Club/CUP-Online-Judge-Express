@@ -71,6 +71,14 @@ import StatusService from "../../../application/services/StatusService";
 const { canViewJudgeInfo } = require("../../../application/status/info");
 import { JudgeResult } from "../../../domain/enums/JudgeResult";
 
+/**
+ * 比赛状态页的「问题」筛选传的是比赛内题号 num（0 = A），不是 problem_id。
+ * beta-4.0.0006 起这里误按 problem_id 过滤，比赛里按题目筛选永远搜不到。
+ */
+function contestProblemFilter(problemId: number | undefined, contestId: number | undefined) {
+	return typeof contestId === "number" && !isNaN(contestId) ? { num: problemId } : { problem_id: problemId };
+}
+
 async function get_status(req: any, res: any, next: any, request_query: any = {}, limit: any = 0) {
 	try {
 		request_query.limit = limit;
@@ -108,7 +116,7 @@ router.get("/:problem_id/:user_id/:language/:result/:limit/:contest_id", async (
 	const result = req.params.result === "null" ? undefined : parseInt(req.params.result);
 	const limit = req.params.limit === "null" ? 0 : parseInt(req.params.limit);
 	await get_status(req, res, next, {
-		problem_id,
+		...contestProblemFilter(problem_id, contest_id),
 		user_id,
 		language,
 		result,
@@ -144,7 +152,7 @@ router.get("/:problem_id/:user_id/:language/:result/:limit/:contest_id/:sim", as
 	const result = req.params.result === "null" ? undefined : parseInt(req.params.result);
 	const limit = req.params.limit === "null" ? 0 : parseInt(req.params.limit);
 	await get_status(req, res, next, {
-		problem_id,
+		...contestProblemFilter(problem_id, contest_id),
 		user_id,
 		language,
 		result,
@@ -182,8 +190,10 @@ router.get("/:problem_id/:user_id/:language/:result/:limit/:contest_id/:sim/:pri
 	const language = req.params.language === "null" ? undefined : parseInt(req.params.language);
 	const result = req.params.result === "null" ? undefined : parseInt(req.params.result);
 	const limit = req.params.limit === "null" ? 0 : parseInt(req.params.limit);
+	const contestScoped = typeof contest_id === "number" && !isNaN(contest_id);
 	await get_status(req, res, next, {
-		problem_id: [problem_id, privilege ? { type: "GREATER", value: 0 } : undefined],
+		...(contestScoped ? { num: problem_id } : {}),
+		problem_id: [contestScoped ? undefined : problem_id, privilege ? { type: "GREATER", value: 0 } : undefined],
 		user_id,
 		language,
 		result,
