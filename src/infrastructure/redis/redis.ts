@@ -1,6 +1,6 @@
-import bluebird from "bluebird";
-const redis = require("redis");
-import {RedisClient} from "redis";
+import {createRedisClient, wrapRedisClient, IRedis} from "./redis-client";
+
+export type {IRedis, RedisClient, RedisConfig} from "./redis-client";
 
 declare global {
 	namespace NodeJS {
@@ -10,65 +10,24 @@ declare global {
 	}
 }
 
-const config = global.config;
-
-export interface IRedis extends RedisClient {
-	[x: string]: any
-}
-
 let redisClient: IRedis;
-
 
 if (global.unit_test === "autotest") {
 	redisClient = {
-		lrangeAsync: function () {
-			return ["test"];
-		},
-		rpushAsync: function () {
-			return ["test"];
-		},
-		quit: function () {
-		},
-		hmset: function () {
-			// do nothing
-		}
+		lrangeAsync: async () => ["test"],
+		rpushAsync: async () => 1,
+		quit: () => undefined
 	} as unknown as IRedis;
 } else {
-	redisClient = redis.createClient(config.redis) as IRedis;
+	const client = createRedisClient(global.config.redis);
 	// an "error" event without a listener throws and kills the process; log it and let the client reconnect
-	(redisClient as any).on("error", (err: any) => {
+	client.on("error", (err: any) => {
 		console.error("redis error", err && err.message ? err.message : err);
 	});
-	bluebird.promisifyAll(redisClient);
-	bluebird.promisifyAll(redisClient);
+	client.connect().catch((err: any) => {
+		console.error("redis connect failed", err && err.message ? err.message : err);
+	});
+	redisClient = wrapRedisClient(client);
 }
 
-
 export default redisClient;
-/*
-exports.lrange=(key,start,end)=>{
-    return new Promise((resolve,reject)=>{
-        client.lrange(key,start,end,(err,reply)=>{
-            if(err){
-                reject(err);
-            }
-            else{
-                resolve(reply);
-            }
-        })
-    })
-};
-
-exports.lPush=(key,value)=>{
-    return new Promise((resolve,reject)=>{
-        client.lPush(key,value,function(err,reply){
-            if(err){
-                reject(err);
-            }
-            else{
-                resolve(reply);
-            }
-        })
-    })
-};
-*/

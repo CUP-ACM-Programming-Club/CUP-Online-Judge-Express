@@ -1,12 +1,12 @@
 import session from "express-session";
 // @ts-ignore
-import connectRedis from "connect-redis";
-// @ts-ignore
 import Random from "meteor-random";
 import redisClient from "../redis/redis";
+import {RedisSessionStore} from "./redis-session-store";
 import { Request, Response, NextFunction } from "express";
 
-const RedisStore = connectRedis(session);
+// tests swap this module for a shared MemoryStore (src/test/setup/mock-external.ts)
+const RedisStore = RedisSessionStore;
 // @ts-ignore
 const config = global.config;
 const secretKey = config.session_secret || Random.secret(128);
@@ -17,7 +17,7 @@ const sessionMiddleware = function (req: Request, res: Response, next: NextFunct
 	const domain = config.cookie ? config.cookie.domain : null;
 
 	// Helper to create store options
-	const storeOptions = { client: redisClient };
+	const storeOptions = { client: redisClient.raw! };
 
 	// Cookie options
 	const cookieOptions = {

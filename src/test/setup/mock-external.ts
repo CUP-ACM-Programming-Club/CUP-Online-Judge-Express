@@ -258,16 +258,17 @@ const originalLoad = (Module as any)._load;
 			};
 		};
 	}
-	if (request === "connect-redis") {
-		return function (session) {
-			const shared = global.__sessionStore || new session.MemoryStore();
-			global.__sessionStore = shared;
-			return class RedisStore extends session.MemoryStore {
+	if (request === "./redis-session-store") {
+		const session = originalLoad("express-session", parent, isMain);
+		const shared = global.__sessionStore || new session.MemoryStore();
+		global.__sessionStore = shared;
+		return {
+			RedisSessionStore: class RedisStore extends session.MemoryStore {
 				constructor() {
 					super();
 					this.sessions = shared.sessions;
 				}
-			};
+			}
 		};
 	}
 	const resolved = (Module as any)._resolveFilename(request, parent, isMain);
