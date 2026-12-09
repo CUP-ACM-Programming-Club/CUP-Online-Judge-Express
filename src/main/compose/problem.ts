@@ -11,6 +11,7 @@ import { problemResultCache } from "../../application/ports/ProblemResultCache";
 import { problemSourcePrivilege } from "../../application/ports/ProblemSourcePrivilege";
 import { problemDataStorage } from "../../application/ports/ProblemDataStorage";
 import { problemImportStorage } from "../../application/ports/ProblemImportStorage";
+import { problemDataReplicator } from "../../application/ports/ProblemDataReplicator";
 import { problemImageStorage } from "../../application/ports/ProblemImageStorage";
 import { problemPrefileRepository } from "../../application/ports/ProblemPrefileRepository";
 import { problemSetRepository } from "../../application/ports/ProblemSetRepository";
@@ -27,6 +28,8 @@ bindPort(problemSourcePrivilege, lazy(() => new (require("../../infrastructure/p
 // ProblemFileManager 的 @RunOnceEachKeyAsync 按实例记忆已建目录，沿用模块单例
 bindPort(problemDataStorage, lazy(() => require("../../infrastructure/storage/ProblemFileManager").default));
 bindPort(problemImportStorage, lazy(() => new (require("../../infrastructure/storage/FsProblemImportStorage").FsProblemImportStorage)()));
+// 两台判题服务器的数据目录同步；config.judger.data_peer 未配置时为空操作
+bindPort(problemDataReplicator, lazy(() => require("../../infrastructure/storage/RsyncProblemDataReplicator").createProblemDataReplicator(global.config)));
 bindPort(problemImageStorage, lazy(() => new (require("../../infrastructure/storage/FsProblemImageStorage").FsProblemImageStorage)()));
 bindPort(problemPrefileRepository, lazy(() => new (require("../../infrastructure/persistence/problem/MySqlProblemPrefileRepository").MySqlProblemPrefileRepository)()));
 bindPort(problemSetRepository, lazy(() => new (require("../../infrastructure/persistence/problem/MySqlProblemSetRepository").MySqlProblemSetRepository)()));

@@ -1,6 +1,7 @@
 import path from "path";
 import { problemManageRepository } from "../ports/ProblemManageRepository";
 import { problemImportStorage } from "../ports/ProblemImportStorage";
+import { problemDataReplicator } from "../ports/ProblemDataReplicator";
 import { problemImageStorage } from "../ports/ProblemImageStorage";
 import { problemInfoStore } from "../ports/ProblemInfoStore";
 const jschardet = require("jschardet");
@@ -168,6 +169,7 @@ class ProblemManageService {
         }
 
         await problemImportStorage.chownDataDir(save_path);
+        problemDataReplicator.replicate(pid);
         await this.submitStandardSolution(req, pid, solutionFiles, prependFiles, appendFiles);
     }
 

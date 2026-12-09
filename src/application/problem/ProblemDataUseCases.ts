@@ -1,4 +1,5 @@
 import { problemDataStorage, UploadedProblemFile } from "../ports/ProblemDataStorage";
+import { problemDataReplicator } from "../ports/ProblemDataReplicator";
 
 function isSpjFile(file_name: string) {
 	return file_name.indexOf(".") === file_name.lastIndexOf(".") && file_name.indexOf("spj") === 0 && file_name.substring(3).indexOf(".") === 0;
@@ -11,7 +12,9 @@ export class ProblemDataUseCases {
 	}
 
 	async setSingleFile(problemId: string, file: UploadedProblemFile) {
-		return await problemDataStorage.setSingleFile(problemId, file);
+		const result = await problemDataStorage.setSingleFile(problemId, file);
+		problemDataReplicator.replicate(problemId);
+		return result;
 	}
 
 	async setMultipleFiles(problemId: string, files: UploadedProblemFile[]) {
@@ -20,11 +23,15 @@ export class ProblemDataUseCases {
 			await problemDataStorage.touchFolder(problemId);
 			result.push(problemDataStorage.setSingleFile(problemId, file));
 		}
-		return await Promise.all(result);
+		const done = await Promise.all(result);
+		problemDataReplicator.replicate(problemId);
+		return done;
 	}
 
 	async removeFile(problemId: string, fileName: string) {
-		return await problemDataStorage.removeFile(problemId, fileName);
+		const result = await problemDataStorage.removeFile(problemId, fileName);
+		problemDataReplicator.replicateRemoval(problemId, fileName);
+		return result;
 	}
 
 	/** 数据目录里的测试数据文件（.in / .out / spj.*），忽略 ac 目录 */
