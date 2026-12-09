@@ -134,6 +134,9 @@
     },
     "codecov": {
       "js-yaml": "^3.15.2"
+    },
+    "engine.io-client": {
+      "ws": "^8.23.1"
     }
   }
 }

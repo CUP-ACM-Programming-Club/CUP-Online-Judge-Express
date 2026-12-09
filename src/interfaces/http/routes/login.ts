@@ -39,7 +39,6 @@ router.post("/token", async function (req: any, res: any) {
 			log.fatal(e);
 			return;
 		}
-		log.info(receive);
 		const token = JSON.parse(receive);
 		const token_str = token["token"] || "";
 		const data = await authService.getLegacyToken(token["user_id"]);
@@ -104,7 +103,6 @@ router.post("/", async function (req: any, res: any) {
 		log.fatal(e);
 		return;
 	}
-	log.info(receive);
 	if (!checkJSON(receive)) {
 		res.json(error.invalidJSON);
 		return;

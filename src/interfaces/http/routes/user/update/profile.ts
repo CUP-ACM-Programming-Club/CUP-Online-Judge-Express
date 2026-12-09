@@ -52,15 +52,11 @@ router.post("/", async (req: any, res: any) => {
 		return;
 	}
 	let { blog, github, biography, confirmquestion, confirmanswer, password, newpassword, repeatpassword, email, school, nick, avatarUrl } = req.body;
-	console.log("DEBUG: checkPasswordAdapter start", user_id, password);
 	if (!await checkPasswordAdapter(user_id, password)) {
-		console.log("DEBUG: password check failed");
 		res.json(error.errorMaker("Password wrong"));
 		return;
 	}
-	console.log("DEBUG: password check passed");
 	if (newpassword !== repeatpassword) {
-		console.log("DEBUG: password mismatch");
 		res.json(error.errorMaker("Two password not same"));
 		return;
 	}
