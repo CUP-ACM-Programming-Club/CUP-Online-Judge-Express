@@ -36,7 +36,8 @@ async function bootStrap() {
         if (!!global.config.enable_cluster_transfer) {
             require("../main/cluster/transfer/ClusterTransfer")();
         }
-        require("../main/cluster/hot-reload");
+        const hotReload = require("../main/cluster/hot-reload");
+        hotReload.installSignalHandler();
         // await require("../main/init/init-mysql").default();
         const workerDecision = resolveHttpWorkers(process.env, global.config);
         num_processes = workerDecision.count;
@@ -45,23 +46,14 @@ async function bootStrap() {
         const port = config.ws.http_client_port;
         let destroying = false;
         global.restart = true;
-        const spawn = function (i: number) {
-            workers[i] = cluster.fork();
-            workers[i].on("exit", function (/* code, signal */) {
-                if (global.restart) {
-                    console.log("respawning worker", i);
-                    spawn(i);
-                }
-            });
-        };
-
+        // 受管 fork：意外退出自动补位；滚动重启（SIGHUP / 后台接口）替换掉的旧 worker 不会被补回来
         for (let i = 0; i < num_processes; ++i) {
-            spawn(i);
+            hotReload.forkManaged(i);
         }
 
         const destroy = function () {
             global.restart = false;
-            for (let i = 0; i < num_processes; i++) {
+            for (let i = 0; i < workers.length; i++) {
                 workers[i].destroy();
                 console.log(`destroy ${i}`);
             }
