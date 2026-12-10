@@ -11,7 +11,7 @@ export interface DataPeerConfig {
 	port?: number;
 	/** 专用私钥（对端 authorized_keys 里应限制为只能 rsync 到数据目录） */
 	identity: string;
-	/** 对端数据目录，默认与本机相同（<oj_home>/data） */
+	/** 对端数据目录，默认与本机相同（<oj_home>/data）。对端用 rrsync 限定目录时填 "."（rrsync 只接受相对路径） */
 	remoteDir?: string;
 	/** 同步失败的题号追加到这个文件，供每日比对脚本补同步；默认 <cwd>/logs/data-sync-failed.log */
 	failureLog?: string;
@@ -76,7 +76,7 @@ export class RsyncProblemDataReplicator implements ProblemDataReplicator {
 			return;
 		}
 		// --delete limited to this one file: sync the directory with only that name included
-		this.enqueue(id, () => this.run("rsync", ["-a", "--delete", "--include", fileName, "--exclude", "*",
+		this.enqueue(id, () => this.run("rsync", ["-a", "--no-owner", "--no-group", "--delete", "--include", fileName, "--exclude", "*",
 			"-e", this.ssh().join(" "), path.join(this.localDataDir, id) + "/", this.remote(id + "/")])
 			.catch((e) => this.fail(id, `remove ${fileName}: ${e.message}`)));
 	}
@@ -107,8 +107,9 @@ export class RsyncProblemDataReplicator implements ProblemDataReplicator {
 			if (!fs.existsSync(local)) {
 				return;
 			}
+			// files belong to the receiving account (the peer may log in as a non-root user that cannot chown)
 			// --checksum: a re-uploaded file can have the same size and mtime second as the old one
-			await this.run("rsync", ["-a", "--checksum", "--exclude", "ac/", "-e", this.ssh().join(" "), local + "/", this.remote(id + "/")]);
+			await this.run("rsync", ["-a", "--no-owner", "--no-group", "--checksum", "--exclude", "ac/", "-e", this.ssh().join(" "), local + "/", this.remote(id + "/")]);
 		} catch (e: any) {
 			this.fail(id, e.message);
 		}
