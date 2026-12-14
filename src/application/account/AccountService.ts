@@ -73,7 +73,8 @@ export class AccountService {
             }, {
                 user_id,
                 ip,
-                password: encryptPassword(password, salt),
+                // 密码存单向哈希到 newpassword；password 列是旧的 SHA1 格式（varchar(32)），新账号留空
+                newpassword: encryptPassword(password, salt),
                 confirmquestion: confirmQuestion,
                 confirmanswer: encryptPassword(confirmAnswer, salt),
                 nick

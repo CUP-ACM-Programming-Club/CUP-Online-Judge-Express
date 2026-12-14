@@ -6,7 +6,8 @@ import { bindPort, boundImpl } from "../../application/ports/registry";
 import { userRepository, UserRepository, UserInfoDAO } from "../../application/ports/UserRepository";
 import { userInviteRepository, UserInviteRepository, IInviteInfo } from "../../application/ports/UserInviteRepository";
 import { userBanRepository, UserBanRepository } from "../../application/ports/UserBanRepository";
-import { encryptPassword, decryptPassword } from "../../application/util";
+import { encryptPassword } from "../../application/util";
+import { isHashed, verifyHashed } from "../../application/auth/PasswordHash";
 import RegisterController from "../../interfaces/http/controllers/RegisterController";
 import LostPasswordController from "../../interfaces/http/controllers/LostPasswordController";
 import InviteController from "../../interfaces/http/controllers/InviteController";
@@ -66,8 +67,11 @@ describe("user 领域用例（经控制器）", function () {
 		expect(invites.records).to.deep.equal([{ code: "code1", inviter: "inviter", userId: "newbie" }]);
 		const user = users.users.get("newbie");
 		expect(user.ip).to.equal("1.2.3.4");
-		expect(decryptPassword(user.newpassword, salt)).to.equal("123456");
-		expect(decryptPassword(user.confirmanswer, salt)).to.equal("a");
+		// 密码和密保答案存单向哈希：能校验，不能解密
+		expect(isHashed(user.newpassword)).to.equal(true);
+		expect(verifyHashed(user.newpassword, "123456")).to.equal(true);
+		expect(isHashed(user.confirmanswer)).to.equal(true);
+		expect(verifyHashed(user.confirmanswer, "a")).to.equal(true);
 	});
 
 	it("邀请码注册：报错文案不变", async () => {
@@ -95,7 +99,8 @@ describe("user 领域用例（经控制器）", function () {
 			.to.deep.equal({ status: "OK", data: undefined });
 		expect(users.changed).to.have.length(1);
 		expect(users.changed[0][0]).to.equal("u1");
-		expect(decryptPassword(users.changed[0][1], salt)).to.equal("newpass");
+		expect(isHashed(users.changed[0][1])).to.equal(true);
+		expect(verifyHashed(users.changed[0][1], "newpass")).to.equal(true);
 	});
 
 	it("邀请码管理：校验文案与正常新增", async () => {

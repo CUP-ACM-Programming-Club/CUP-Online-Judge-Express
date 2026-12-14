@@ -10,6 +10,7 @@ import login_action = require("../../../application/auth/login_action");
 const { checkCaptcha } = require("../captcha_checker");
 import { checkJSON, generateNewEncryptPassword } from "../../../application/util";
 import authService from "../../../application/auth/AuthService";
+import { isHashed } from "../../../application/auth/PasswordHash";
 
 const banChecker = require("../middleware/ban_check");
 
@@ -55,6 +56,10 @@ router.post("/token", async function (req: any, res: any) {
 
 
 async function storeNewTypePassword(res: any, password: any, user_id: any, newpass: any) {
+	// 已经是单向哈希就不用每次登录都重写；旧格式（AES 或只有 SHA1）在这里升级成哈希
+	if (isHashed(newpass)) {
+		return;
+	}
 	try {
 		await generateNewEncryptPassword(user_id, password, salt);
 	} catch (e: any) {

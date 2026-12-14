@@ -1,4 +1,5 @@
 import * as crypto from "../shared/encrypt";
+import { hashSecret } from "./auth/PasswordHash";
 import { userRepository } from "./ports/UserRepository";
 import { legacyUtilRepository } from "./ports/LegacyUtilRepository";
 import isNumber from "../shared/isNumber";
@@ -11,7 +12,16 @@ export function reverse(val: any): string {
 	}
 }
 
-export function encryptPassword(rawPassword: string, salt: string): string {
+/**
+ * 保存密码/安全问题答案前的处理：单向哈希（scrypt），不可解密。
+ * 函数名和 salt 参数为兼容旧调用点保留；salt 已不再使用。
+ */
+export function encryptPassword(rawPassword: string, _salt?: string): string {
+	return hashSecret(rawPassword);
+}
+
+/** 旧的可逆存储格式 AES(明文+salt)。只用于识别/迁移旧数据和测试，新数据不要再用。 */
+export function legacyEncryptPassword(rawPassword: string, salt: string): string {
 	return crypto.encryptAES(rawPassword + salt, reverse(salt));
 }
 

@@ -1,10 +1,19 @@
 import crypto from "crypto";
 import {decryptPassword} from "../util";
+import {isHashed, verifyHashed} from "./PasswordHash";
 
 const AESSalt = global.config.salt || "thisissalt";
 
 class PasswordManager {
     checkPassword(originalPassword: string, inputPassword: string, newpassword: string) {
+        // 新格式（单向哈希）：只认它。旧的 SHA1 列（originalPassword）可能是改密码之前的，不能再放行
+        if (isHashed(newpassword)) {
+            try {
+                return verifyHashed(newpassword, inputPassword + "");
+            } catch (e) {
+                return false;
+            }
+        }
         originalPassword += "";
         inputPassword += "";
         newpassword += "";

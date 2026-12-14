@@ -30,10 +30,18 @@ describe("util", function () {
 		expect(() => util.assertInt("12a")).to.throw("variable should be a number");
 	});
 
-	it("should roundtrip encryptPassword/decryptPassword", function () {
+	it("legacy AES format still decrypts (only used to read/migrate old rows)", function () {
 		const raw = "secret";
 		const salt = "pepper";
-		const encrypted = util.encryptPassword(raw, salt);
+		const encrypted = util.legacyEncryptPassword(raw, salt);
 		expect(util.decryptPassword(encrypted, salt)).to.equal(raw);
+	});
+
+	it("encryptPassword now stores a one-way hash that cannot be decrypted", function () {
+		const stored = util.encryptPassword("secret", "pepper");
+		expect(stored.startsWith("s1$")).to.equal(true);
+		expect(stored.length).to.be.at.most(100);
+		expect(stored).to.not.contain("secret");
+		expect(util.encryptPassword("secret", "pepper")).to.not.equal(stored); // random salt per hash
 	});
 });
