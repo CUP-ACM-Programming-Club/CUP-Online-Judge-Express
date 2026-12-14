@@ -73,6 +73,16 @@ class HotReloadManager extends BaseReload implements IReload {
 				const safeExit = require("./worker/safe-exit");
 				safeExit();
 			});
+			// 被滚动重启替换（主进程 worker.disconnect()）后：停止接新连接，手上请求处理完立即退出，
+			// 不再等主进程 30 秒后强杀；连接池在上面的 "exit" 钩子里关
+			const self = cluster.worker;
+			if (self) {
+				self.once("disconnect", () => {
+					const { server } = require("../init/http-server");
+					const { drainAndExit } = require("./worker/drain-exit");
+					drainAndExit(server);
+				});
+			}
 		}
 	}
 

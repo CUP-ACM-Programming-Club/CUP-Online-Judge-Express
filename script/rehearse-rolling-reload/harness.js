@@ -1,7 +1,7 @@
 // 演练：4 个 worker、16 路并发持续请求下做滚动重启（正常版本 / 起不来的坏版本 / worker 崩溃自动补位）。
 // 用法：node script/rehearse-rolling-reload/harness.js "$(pwd)"  期望：reload-good、reload-broken 阶段 0 失败
 const cluster = require("cluster"); const http = require("http"); const fs = require("fs");
-const BE = process.argv[2];
+const BE = process.argv[2]; process.env.KC_BE = BE;
 require(BE + "/node_modules/ts-node").register({ transpileOnly: true, project: BE + "/tsconfig.json" });
 cluster.setupPrimary({ exec: __dirname + "/worker.js" });
 global.workers = []; global.restart = true;
@@ -23,7 +23,7 @@ async function load() { while (!stop) await hit(); }
   const pidsBefore = global.workers.map(w => w.process.pid);
   // 1) good new version
   fs.writeFileSync(__dirname + "/version", "v2");
-  phase = "reload-good"; const r1 = await hr.restart(); phase = "after-good";
+  phase = "reload-good"; const t1 = Date.now(); const r1 = await hr.restart(); const goodMs = Date.now() - t1; phase = "after-good";
   await sleep(1500);
   const pidsAfter = global.workers.map(w => w.process.pid);
   // 2) broken new version: must stop and keep serving
@@ -35,7 +35,7 @@ async function load() { while (!stop) await hit(); }
   phase = "crash"; global.workers[0].process.kill("SIGKILL");
   await sleep(2500);
   stop = true; await Promise.all(loaders);
-  console.log(JSON.stringify({ r1: { ok: r1.ok, replaced: r1.replaced, total: r1.total }, r2: { ok: r2.ok, replaced: r2.replaced, error: r2.error },
+  console.log(JSON.stringify({ goodReloadMs: goodMs, r1: { ok: r1.ok, replaced: r1.replaced, total: r1.total }, r2: { ok: r2.ok, replaced: r2.replaced, error: r2.error },
     allReplaced: pidsBefore.every(p => !pidsAfter.includes(p)), workersAlive: global.workers.filter(w => !w.isDead()).length,
     requestsOk: ok, requestsFailed: fail, failBy, versions: vers, statusFile: JSON.parse(fs.readFileSync(__dirname + "/status.json")).ok }));
   global.restart = false; global.workers.forEach(w => w.kill()); setTimeout(() => process.exit(0), 500);
