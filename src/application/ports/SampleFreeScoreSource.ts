@@ -24,6 +24,8 @@ export interface SampleFreeScoreSource {
 	findUsers(userIds: string[]): Promise<SampleFreeUser[]>;
 	/** 题目数据目录里属于样例的测试点名（不含 .in）：文件名以 sample 开头，或输入与题面样例输入相同 */
 	findSampleCaseNames(problemId: number, sampleInput: string | null): Promise<Set<string>>;
+	/** 题目数据目录里的测试点个数（有 .in 和 .out 的） */
+	countTestCases(problemId: number): Promise<number>;
 }
 
 export const sampleFreeScoreSource = definePort<SampleFreeScoreSource>("SampleFreeScoreSource");

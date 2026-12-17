@@ -31,7 +31,7 @@ export function parseCases(raw: string | null): Array<[string, number]> | null {
 }
 
 /** 一份提交去掉样例后的得分（0..1） */
-export function scoreSubmission(s: SampleFreeSubmission, sampleNames: Set<string>): SubmissionScore {
+export function scoreSubmission(s: SampleFreeSubmission, sampleNames: Set<string>, allCasesAreSamples = false): SubmissionScore {
 	const result = Number(s.result);
 	if (result === COMPILE_ERROR) {
 		return { score: 0, basis: "exact" };
@@ -45,7 +45,7 @@ export function scoreSubmission(s: SampleFreeSubmission, sampleNames: Set<string
 		return { score: cases.filter(([, v]) => v === ACCEPT).length / cases.length, basis: "noNonSample" };
 	}
 	if (result === ACCEPT) {
-		return { score: 1, basis: "exact" };
+		return { score: 1, basis: allCasesAreSamples ? "noNonSample" : "exact" };
 	}
 	if (!Number(s.pass_point)) {
 		return { score: 0, basis: "exact" };
@@ -79,7 +79,8 @@ export interface SampleFreeProblemInfo {
 
 /** 纯计算：每人每题取所有提交里最高的一次（范老师 2026-12-17 定的口径） */
 export function computeSampleFreeScores(problems: SampleFreeProblem[], submissions: SampleFreeSubmission[],
-	users: SampleFreeUser[], participantIds: string[], sampleNames: Map<number, Set<string>>) {
+	users: SampleFreeUser[], participantIds: string[], sampleNames: Map<number, Set<string>>,
+	caseCounts: Map<number, number> = new Map()) {
 	const index = new Map<number, number>();
 	problems.forEach((p, i) => index.set(Number(p.num), i));
 	const n = problems.length;
@@ -100,7 +101,8 @@ export function computeSampleFreeScores(problems: SampleFreeProblem[], submissio
 		if (i === undefined) continue;
 		const row = rows.get(s.user_id)!;
 		const names = sampleNames.get(Number(problems[i].problem_id)) || new Set<string>();
-		const r = scoreSubmission(s, names);
+		const count = caseCounts.get(Number(problems[i].problem_id));
+		const r = scoreSubmission(s, names, count !== undefined && count > 0 && names.size >= count);
 		row.attempts[i]++;
 		if (row.basis[i] === "none" || r.score > row.scores[i] || (r.score === row.scores[i] && r.basis === "exact")) {
 			row.scores[i] = r.score;
@@ -134,7 +136,8 @@ export function computeSampleFreeScores(problems: SampleFreeProblem[], submissio
 	const problemInfo: SampleFreeProblemInfo[] = problems.map((p, i) => ({
 		num: Number(p.num), problem_id: Number(p.problem_id), title: p.title,
 		sampleCases: [...(sampleNames.get(Number(p.problem_id)) || [])].sort(),
-		nonSampleCases: nonSampleCount.has(i) ? nonSampleCount.get(i)! : null
+		nonSampleCases: nonSampleCount.has(i) ? nonSampleCount.get(i)!
+			: caseCounts.has(Number(p.problem_id)) ? Math.max(0, caseCounts.get(Number(p.problem_id))! - (sampleNames.get(Number(p.problem_id))?.size || 0)) : null
 	}));
 	return { problems: problemInfo, rows: list };
 }
@@ -161,10 +164,12 @@ class SampleFreeScoreUseCases {
 		submissions.forEach(s => ids.add(s.user_id));
 		const users = await sampleFreeScoreSource.findUsers([...ids]);
 		const sampleNames = new Map<number, Set<string>>();
+		const caseCounts = new Map<number, number>();
 		await Promise.all(problems.map(async p => {
 			sampleNames.set(Number(p.problem_id), await sampleFreeScoreSource.findSampleCaseNames(Number(p.problem_id), p.sample_input));
+			caseCounts.set(Number(p.problem_id), await sampleFreeScoreSource.countTestCases(Number(p.problem_id)));
 		}));
-		const { problems: problemInfo, rows } = computeSampleFreeScores(problems, submissions, users, participants, sampleNames);
+		const { problems: problemInfo, rows } = computeSampleFreeScores(problems, submissions, users, participants, sampleNames, caseCounts);
 		return {
 			status: "OK",
 			data: {

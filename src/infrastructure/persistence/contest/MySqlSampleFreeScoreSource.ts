@@ -57,6 +57,16 @@ export class MySqlSampleFreeScoreSource implements SampleFreeScoreSource {
 		return query("select user_id, nick from users where user_id in (?)", [userIds]);
 	}
 
+	async countTestCases(problemId: number): Promise<number> {
+		const dir = path.join(this.dataRoot(), String(Math.abs(problemId)));
+		try {
+			const files = new Set(await fs.promises.readdir(dir));
+			return [...files].filter(f => f.endsWith(".in") && f.length > 3 && files.has(f.slice(0, -3) + ".out")).length;
+		} catch (e) {
+			return 0;
+		}
+	}
+
 	async findSampleCaseNames(problemId: number, sampleInput: string | null): Promise<Set<string>> {
 		const dir = path.join(this.dataRoot(), String(Math.abs(problemId)));
 		const names = new Set<string>();

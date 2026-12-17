@@ -37,6 +37,10 @@ describe("去掉样例后的得分", function () {
 		expect(scoreSubmission(sub({ result: 6, pass_point: 1, pass_rate: "0.33" }), samples)).to.deep.equal({ score: 0.33, basis: "approx" });
 	});
 
+	it("旧提交全对、但这题测试点全是样例：标成 noNonSample，不当成真对", function () {
+		expect(scoreSubmission(sub({ result: 4, pass_point: 1, pass_rate: 1 }), samples, true)).to.deep.equal({ score: 1, basis: "noNonSample" });
+	});
+
 	it("坏的 cases 文本按旧提交处理", function () {
 		expect(parseCases("not json")).to.equal(null);
 		expect(parseCases("[]")).to.equal(null);
@@ -81,7 +85,8 @@ describe("去掉样例后的得分", function () {
 			findSubmissions: async () => [sub({ user_id: "2026C001", problem_id: 6853, cases: cases(["11", 4], ["12", 4], ["13", 6]) })],
 			findParticipants: async () => ["2026C001", "2026C002"],
 			findUsers: async () => [{ user_id: "2026C001", nick: "2025010590王雅宁" }],
-			findSampleCaseNames: async () => new Set(["11"])
+			findSampleCaseNames: async () => new Set(["11"]),
+			countTestCases: async () => 3
 		};
 		beforeEach(function () { restore = bindTemporarily(sampleFreeScoreSource, fake); });
 		afterEach(function () { restore(); });
