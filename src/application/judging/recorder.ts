@@ -35,7 +35,9 @@ interface SubmissionPayload extends RuntimeInfoPayload, TestRunInfoPayload, Comp
 	pass_rate: RawNumber | null,
 	judger: string,
 	sim: RawNumber | null | undefined,
-	sim_s_id: RawNumber | null | undefined
+	sim_s_id: RawNumber | null | undefined,
+	/** 判题机 v2：每个测试点的结果 [测试点名, 判题结果] */
+	case_results?: Array<[string, number]> | null
 }
 
 
@@ -56,8 +58,22 @@ async function baseSubmissionStore(payload: SubmissionPayload) {
 	payload.result = payload.state;
 	let {time, memory, result, pass_point, pass_rate, judger, solution_id, sim, sim_s_id} = payload;
 	await judgeResultRepository.updateSolutionResult(time, memory, result, pass_point, pass_rate === null ? 0 : pass_rate, judger, solution_id);
+	await storeCaseResults(payload);
 	if (isNumber(sim) && parseInt(<string>sim) > 0 && await checkValidSim(solution_id, sim_s_id) && !(await isAdministrator(solution_id))) {
 		await judgeResultRepository.upsertSim(solution_id, sim_s_id, sim);
+	}
+}
+
+/** 每个测试点的结果只用于「去掉样例后的得分」，写失败（例如表还没建）不影响判题结果回写 */
+async function storeCaseResults(payload: SubmissionPayload) {
+	const cases = payload.case_results;
+	if (!Array.isArray(cases) || cases.length === 0 || Number(payload.state) === 13) {
+		return;
+	}
+	try {
+		await judgeResultRepository.upsertCaseResults(payload.solution_id, JSON.stringify(cases));
+	} catch (e: any) {
+		console.warn(`store case results failed for ${payload.solution_id}: ${e && e.message}`);
 	}
 }
 
@@ -127,4 +143,6 @@ export async function storeSubmission(payload: SubmissionPayload) {
 	if (payload.runtime_info) {
 		delete payload.runtime_info;
 	}
+	// 每个测试点的结果只落库，不推给网页
+	delete payload.case_results;
 }

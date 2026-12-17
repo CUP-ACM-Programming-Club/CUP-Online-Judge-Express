@@ -9,6 +9,7 @@ import { adminContestRepository } from "../../application/ports/AdminContestRepo
 import { scoreboardRepository } from "../../application/ports/ScoreboardRepository";
 import { scoreboardCache } from "../../application/ports/ScoreboardCache";
 import { contestCheatRepository } from "../../application/ports/ContestCheatRepository";
+import { sampleFreeScoreSource } from "../../application/ports/SampleFreeScoreSource";
 import { contestCheatingRecorder } from "../../application/ports/ContestCheatingRecorder";
 import { contestAssistantRepository } from "../../application/ports/ContestAssistantRepository";
 import { contestSetRepository } from "../../application/ports/ContestSetRepository";
@@ -42,6 +43,7 @@ bindPort(adminContestRepository, lazy(() => defaultExport(require("../../infrast
 bindPort(scoreboardRepository, lazy(() => defaultExport(require("../../infrastructure/persistence/contest/MySqlScoreboardRepository"))));
 bindPort(scoreboardCache, lazy(() => require("../../infrastructure/cache/cache-helper")));
 bindPort(contestCheatRepository, lazy(() => defaultExport(require("../../infrastructure/persistence/contest/MySqlContestCheatRepository"))));
+bindPort(sampleFreeScoreSource, lazy(() => defaultExport(require("../../infrastructure/persistence/contest/MySqlSampleFreeScoreSource"))));
 bindPort(contestCheatingRecorder, lazy(() => defaultExport(require("../../application/contest/cheating_ban"))));
 bindPort(contestAssistantRepository, resolvedOnEachCall(() => defaultExport(require("../../infrastructure/persistence/contest/ContestAssistantManager"))));
 bindPort(contestSetRepository, lazy(() => defaultExport(require("../../infrastructure/persistence/contestset/MySqlContestSetRepository"))));

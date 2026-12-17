@@ -9,6 +9,8 @@ export interface JudgeResultRepository {
 	/** 返回 administrator 权限行（读缓存） */
 	findAdministratorPrivilege(userId: string): Promise<any[]>;
 	upsertSim(solutionId: any, simSolutionId: any, sim: any): Promise<unknown>;
+	/** 每个测试点的结果（JSON 文本），写 solution_case_result */
+	upsertCaseResults(solutionId: any, casesJson: string): Promise<unknown>;
 	deleteCompileInfo(solutionId: any): Promise<unknown>;
 	insertCompileInfo(solutionId: any, info: any): Promise<unknown>;
 	deleteRuntimeInfo(solutionId: any): Promise<unknown>;

@@ -30,6 +30,7 @@ function recordingRepository(calls: string[]): JudgeResultRepository {
 		updateSolutionResult: record("updateSolutionResult"),
 		findAdministratorPrivilege: async () => [],
 		upsertSim: record("upsertSim"),
+		upsertCaseResults: async (id: any, json: string) => { calls.push(`upsertCaseResults:${id}:${json}`); },
 		deleteCompileInfo: record("deleteCompileInfo"),
 		insertCompileInfo: record("insertCompileInfo"),
 		deleteRuntimeInfo: record("deleteRuntimeInfo"),
@@ -75,6 +76,30 @@ describe("JudgeEventUseCases（判题结果处理）", function () {
 		expect(calls[2]).to.equal("updateSolutionResult:77");
 		expect(calls).to.include("updateUserSolved:u");
 		expect(calls).to.include("updateProblemSubmit:1000");
+		expect(calls.slice(-2)).to.deep.equal(["push:77:true", "clear:77"]);
+	});
+
+	it("判题结束带每个测试点结果：落库到 solution_case_result，推给网页前去掉", async function () {
+		const p: any = { ...pack(6, 1), case_results: [["sample", 4], ["1", 6]] };
+		await JudgeEventUseCases.onJudgeResult(p);
+		expect(calls).to.include('upsertCaseResults:77:[["sample",4],["1",6]]');
+		expect(calls.indexOf('upsertCaseResults:77:[["sample",4],["1",6]]')).to.be.greaterThan(calls.indexOf("updateSolutionResult:77"));
+		expect(p).to.not.have.property("case_results");
+	});
+
+	it("没有每个测试点结果（编译错误、旧判题机）或测试运行：不写 solution_case_result", async function () {
+		await JudgeEventUseCases.onJudgeResult(pack(11, 1));
+		await JudgeEventUseCases.onJudgeResult({ ...pack(13, 1), case_results: [["1", 4]] } as any);
+		expect(calls.some(c => c.startsWith("upsertCaseResults"))).to.equal(false);
+	});
+
+	it("写每个测试点结果失败（例如表还没建）不影响判题结果回写和推送", async function () {
+		restores.push(bindTemporarily(judgeResultRepository, {
+			...recordingRepository(calls),
+			upsertCaseResults: async () => { throw new Error("Table 'jol.solution_case_result' doesn't exist"); }
+		}));
+		await JudgeEventUseCases.onJudgeResult({ ...pack(4, 1), case_results: [["1", 4]] } as any);
+		expect(calls).to.include("updateSolutionResult:77");
 		expect(calls.slice(-2)).to.deep.equal(["push:77:true", "clear:77"]);
 	});
 

@@ -23,6 +23,11 @@ export class MySqlJudgeResultRepository implements JudgeResultRepository {
 		return query("insert into sim(s_id,sim_s_id,sim) values(?,?,?) on duplicate key update  sim_s_id=?,sim=?", [solutionId, simSolutionId, sim, simSolutionId, sim]);
 	}
 
+	upsertCaseResults(solutionId: any, casesJson: string) {
+		return query("insert into solution_case_result(solution_id, cases) values(?, ?) on duplicate key update cases = values(cases)",
+			[solutionId, casesJson]);
+	}
+
 	deleteCompileInfo(solutionId: any) {
 		return query("delete from compileinfo where solution_id = ?", [solutionId]);
 	}

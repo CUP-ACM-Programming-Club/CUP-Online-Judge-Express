@@ -4,6 +4,7 @@ const router = AutoRouterUse.resolveDirRouter(__dirname, "./contest");
 import auth from "../middleware/auth";
 import ContestService from "../../../application/services/ContestService";
 import HttpError from "../../../domain/errors/HttpError";
+import SampleFreeScoreUseCases from "../../../application/contest/SampleFreeScoreUseCases";
 
 router.get("/general/:cid", async (req: any, res: any) => {
 	let cid = req.params.cid === undefined || isNaN(req.params.cid) ? -1 : parseInt(req.params.cid);
@@ -106,6 +107,24 @@ router.post("/password/:cid", async (req: any, res: any) => {
 		} else {
 			console.log(e);
 			res.json(require("../../../domain/constants/state").error.invalidParams);
+		}
+	}
+});
+
+// 去掉样例后的得分（每人每题取最高的非样例测试点通过比例），只给管理员 / 比赛管理员 / 该比赛出题人
+router.get("/sample_free_score/:cid", async (req: any, res: any) => {
+	let cid = req.params.cid === undefined || isNaN(req.params.cid) ? -1 : parseInt(req.params.cid);
+	try {
+		res.json(await SampleFreeScoreUseCases.getContestScores(req, cid));
+	} catch (e) {
+		if (e instanceof HttpError) {
+			res.status(e.statusCode).json({
+				status: e.status,
+				statement: e.statement
+			});
+		} else {
+			console.log(e);
+			res.json(require("../../../domain/constants/state").error.internalError);
 		}
 	}
 });
