@@ -110,3 +110,41 @@ describe("去掉样例后的得分", function () {
 		});
 	});
 });
+
+describe("MySqlSampleFreeScoreSource：solution_case_result 表还没建时退回旧算法", function () {
+	it("db 层 reject {error: ER_NO_SUCH_TABLE} 时改用不带每个测试点结果的查询", async function () {
+		const Module = require("module");
+		const previousLoad = Module._load;
+		const sqls: string[] = [];
+		Module._load = function (request: string, ...rest: any[]) {
+			if (/infrastructure\/db$|\.\.\/\.\.\/db$/.test(request)) {
+				return {
+					query: async (sql: string) => {
+						sqls.push(sql);
+						if (/solution_case_result/.test(sql)) {
+							throw { error: { code: "ER_NO_SUCH_TABLE", message: "Table 'jol.solution_case_result' doesn't exist" }, sql };
+						}
+						return [{ solution_id: 1, user_id: "u", num: 0, problem_id: 1000, result: 4, pass_point: 1, pass_rate: 1, cases: null }];
+					}
+				};
+			}
+			return previousLoad.apply(this, [request, ...rest]);
+		};
+		const modPath = require.resolve("../../infrastructure/persistence/contest/MySqlSampleFreeScoreSource");
+		delete require.cache[modPath];
+		try {
+			const { MySqlSampleFreeScoreSource } = require(modPath);
+			const src = new MySqlSampleFreeScoreSource(() => "/nonexistent");
+			const rows = await src.findSubmissions(1575, "a", "b");
+			expect(rows).to.have.length(1);
+			expect(sqls).to.have.length(2);
+			await src.findSubmissions(1575, "a", "b");
+			expect(sqls).to.have.length(3);
+			expect(sqls[2]).to.not.match(/solution_case_result/);
+			expect((await src.findSampleCaseNames(1000, "1")).size).to.equal(0);
+		} finally {
+			Module._load = previousLoad;
+			delete require.cache[modPath];
+		}
+	});
+});

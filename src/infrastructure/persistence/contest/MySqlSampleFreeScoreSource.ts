@@ -13,7 +13,8 @@ function normalize(text: string): string {
 
 /** 「去掉样例后的得分」的数据来源：MySQL + 本机题目数据目录（<oj_home>/data/<题号>） */
 export class MySqlSampleFreeScoreSource implements SampleFreeScoreSource {
-	private caseTableMissing = false;
+	/** 发现 solution_case_result 表不存在的时间；10 分钟后再试（表建好后不用重启） */
+	private caseTableMissingAt = 0;
 
 	constructor(private readonly dataRoot: () => string) {}
 
@@ -30,13 +31,15 @@ export class MySqlSampleFreeScoreSource implements SampleFreeScoreSource {
 
 	async findSubmissions(cid: number, start: string, end: string): Promise<SampleFreeSubmission[]> {
 		const where = "s.contest_id = ? and s.in_date between ? and ? and s.result between 4 and 11";
-		if (!this.caseTableMissing) {
+		if (Date.now() - this.caseTableMissingAt > 10 * 60 * 1000) {
 			try {
 				return await query("select s.solution_id, s.user_id, s.num, s.problem_id, s.result, s.pass_point, s.pass_rate, c.cases " +
 					`from solution s left join solution_case_result c on c.solution_id = s.solution_id where ${where}`, [cid, start, end]);
 			} catch (e: any) {
-				if (!/doesn't exist|ER_NO_SUCH_TABLE/i.test(String(e && (e.code || e.message)))) throw e;
-				this.caseTableMissing = true;
+				// db 层 reject 的是 {error, sql, args}，真正的 mysql 错误在 e.error 里
+				const err = e && e.error ? e.error : e;
+				if (!/doesn't exist|ER_NO_SUCH_TABLE/i.test(`${err && err.code} ${err && err.message}`)) throw e;
+				this.caseTableMissingAt = Date.now();
 				console.warn("solution_case_result 表不存在，去样例得分按旧提交近似计算（见 sql/2026-12-17-solution_case_result.sql）");
 			}
 		}
