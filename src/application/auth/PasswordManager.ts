@@ -3,6 +3,9 @@ import {decryptPassword} from "../util";
 
 const AESSalt = global.config.salt || "thisissalt";
 
+// 给人看、要手抄手输的密码（比赛账号等）用的字符表：去掉容易看错的 0 O o 1 l I
+export const READABLE_PASSWORD_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
+
 class PasswordManager {
     checkPassword(originalPassword: string, inputPassword: string, newpassword: string) {
         originalPassword += "";
@@ -26,6 +29,27 @@ class PasswordManager {
         } catch (e) {
             return false;
         }
+    }
+
+    /**
+     * 生成不含易混字符（0 O o 1 l I）的随机密码，用 crypto 安全随机数，按字符表均匀取样（拒绝采样，无偏差）。
+     */
+    generateReadablePassword(length: number, alphabet: string = READABLE_PASSWORD_ALPHABET) {
+        if (!(length > 0)) {
+            return "";
+        }
+        const n = alphabet.length;
+        const limit = 256 - (256 % n);
+        let rs = "";
+        while (rs.length < length) {
+            const bytes = crypto.randomBytes(Math.max(16, (length - rs.length) * 2));
+            for (let i = 0; i < bytes.length && rs.length < length; i++) {
+                if (bytes[i] < limit) {
+                    rs += alphabet[bytes[i] % n];
+                }
+            }
+        }
+        return rs;
     }
 
     generateRandomPassword(length: number) {

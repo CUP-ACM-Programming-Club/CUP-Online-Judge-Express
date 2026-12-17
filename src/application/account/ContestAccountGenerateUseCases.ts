@@ -67,7 +67,7 @@ class ContestAccountGenerateUseCases {
     async generateAccount(userId: string, nick: string, ip: string) {
         const payload: ContestUserInfoPayload = {
             userId,
-            password: PasswordManager.generateRandomPassword(16),
+            password: PasswordManager.generateReadablePassword(10),
             nick,
             confirmAnswer: PasswordManager.generateRandomPassword(8),
             confirmQuestion: PasswordManager.generateRandomPassword(8),
