@@ -1,0 +1,8 @@
+{
+ "name": "oj-28",
+ "webroot": "/home/start/html",
+ "peer": {"ip": "202.204.194.16", "host": "acm.cup.edu.cn"},
+ "statusFile": "/home/CUP-Online-Judge-Express/logs/kc-media-sync.json",
+ "intervalMinutes": 10,
+ "dataSync": {"identity": "/root/.ssh/kc_datasync", "user": "judge", "host": "202.204.194.16", "localDir": "/home/judge/data", "localChown": "judge:judge", "hours": [3], "exclude": ["1644"]}
+}

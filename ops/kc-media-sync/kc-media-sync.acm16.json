@@ -1,0 +1,7 @@
+{
+ "name": "acm-16",
+ "webroot": "/home/start/html",
+ "peer": {"ip": "202.204.194.28", "host": "oj.cup.edu.cn"},
+ "statusFile": "/home/CUP-Online-Judge-Express-n26/logs/kc-media-sync.json",
+ "intervalMinutes": 10
+}
