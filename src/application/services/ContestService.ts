@@ -5,6 +5,7 @@ import { error, ok } from "../../domain/constants/state";
 import { ContestListCriteria, contestRepository } from "../ports/ContestRepository";
 import { contestCache as ContestCachePool } from "../ports/ContestCache";
 import HttpError from "../../domain/errors/HttpError";
+import ProblemI18nUseCases from "../problem/ProblemI18nUseCases";
 import { ErrorHandlerFactory } from "../../shared/decorators/ErrorHandler";
 import { assertCanViewContest, canBrowseSource, canManageContest, canSeeHiddenContests, isAdmin } from "../../domain/policy/predicates";
 
@@ -146,6 +147,10 @@ class ContestService {
                 prob.ac = 0;
             }
         }
+
+        // 本地题的标题译文（row.i18n），须在下面隐藏题号之前挂上
+        await ProblemI18nUseCases.attachTitles(contestProblemList, (prob: any) => prob.pid,
+            (prob: any) => !prob.oj_name || prob.oj_name === "LOCAL");
 
         const browse_privilege = await canManageContest(req, cid);
 

@@ -18,6 +18,7 @@ import { problemSetRepository } from "../../application/ports/ProblemSetReposito
 import { topicRepository } from "../../application/ports/TopicRepository";
 import { tutorialRepository } from "../../application/ports/TutorialRepository";
 import { specialSubjectRepository } from "../../application/ports/SpecialSubjectRepository";
+import { problemI18nRepository } from "../../application/ports/ProblemI18nRepository";
 
 bindPort(problemRepository, lazy(() => new (require("../../infrastructure/persistence/problem/MySqlProblemRepository").MySqlProblemRepository)()));
 bindPort(problemManageRepository, lazy(() => new (require("../../infrastructure/persistence/problem/MySqlProblemManageRepository").MySqlProblemManageRepository)()));
@@ -36,3 +37,5 @@ bindPort(problemSetRepository, lazy(() => new (require("../../infrastructure/per
 bindPort(topicRepository, lazy(() => new (require("../../infrastructure/persistence/problem/MySqlTopicRepository").MySqlTopicRepository)()));
 bindPort(tutorialRepository, lazy(() => new (require("../../infrastructure/persistence/problem/MySqlTutorialRepository").MySqlTutorialRepository)()));
 bindPort(specialSubjectRepository, lazy(() => new (require("../../infrastructure/persistence/problem/MySqlSpecialSubjectRepository").MySqlSpecialSubjectRepository)()));
+// 题面译文；表没建时 findPublished 返回空并 10 分钟后重试，模块单例保存这个状态
+bindPort(problemI18nRepository, lazy(() => require("../../infrastructure/persistence/problem/MySqlProblemI18nRepository").default));

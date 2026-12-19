@@ -8,6 +8,7 @@ import { problemRepository } from "../ports/ProblemRepository";
 import { problemInfoStore } from "../ports/ProblemInfoStore";
 import { problemResultCache as cache } from "../ports/ProblemResultCache";
 import { problemSourcePrivilege } from "../ports/ProblemSourcePrivilege";
+import ProblemI18nUseCases from "../problem/ProblemI18nUseCases";
 const cheerio = require("cheerio");
 
 interface ProblemQueryOptions {
@@ -129,7 +130,12 @@ class ProblemService {
             }
         }
 
-        return await this.problemCallback(rows, req, opt, copyVal);
+        const result = await this.problemCallback(rows, req, opt, copyVal);
+        // 本地题附带已审核的题面译文（problem.i18n），原有字段不变；vjudge 题没有译文
+        if (opt.source.length === 0) {
+            await ProblemI18nUseCases.attachToProblem(result.problem);
+        }
+        return result;
     }
 
     private async problemCallback(rows: any, req: Viewer, opt: ProblemQueryOptions, copyVal: any = {}) {

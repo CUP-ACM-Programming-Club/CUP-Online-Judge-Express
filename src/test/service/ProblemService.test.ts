@@ -7,6 +7,8 @@ import { problemRepository } from "../../application/ports/ProblemRepository";
 import { problemInfoStore } from "../../application/ports/ProblemInfoStore";
 import { problemSourcePrivilege } from "../../application/ports/ProblemSourcePrivilege";
 import { problemResultCache } from "../../application/ports/ProblemResultCache";
+import { problemI18nRepository } from "../../application/ports/ProblemI18nRepository";
+import { sourceHash } from "../../application/problem/ProblemI18nUseCases";
 import { dbModuleStub, isDbModuleRequest } from "../helpers/db-module-stub";
 
 describe("ProblemService Tests", function () {
@@ -271,6 +273,41 @@ describe("ProblemService Tests", function () {
             });
 
             expect(result.source.source_code).to.equal("");
+        });
+    });
+
+    describe("getProblem：题面译文", () => {
+        const i18nRows = [
+            { problem_id: 1000, lang: "en", field: "title", content: "Addition", source_hash: sourceHash("加法"), status: "published" },
+            { problem_id: 1000, lang: "en", field: "description", content: "old", source_hash: sourceHash("旧题面"), status: "published" }
+        ];
+        let lookups: number[][];
+        beforeEach(() => {
+            lookups = [];
+            ports.bind(problemI18nRepository, {
+                findPublished: async (ids: number[]) => { lookups.push(ids); return i18nRows as any; },
+                listByStatus: async () => ({ total: 0, rows: [] }),
+                findOne: async () => null,
+                setStatus: async () => true
+            });
+        });
+
+        it("本地题带 problem.i18n（只含哈希对得上的已发布译文），原有字段不变", async () => {
+            cacheQueryStub.onCall(0).resolves([]);
+            cacheQueryStub.onCall(1).resolves([{ problem_id: 1000, title: "加法", description: "新题面" }]);
+            const result = await ProblemService.getProblem(mockReq, { id: 1000, source: "", after_contest: true });
+            expect(result.problem.title).to.equal("加法");
+            expect(result.problem.description).to.equal("新题面");
+            expect(result.problem.i18n).to.deep.equal({ en: { title: "Addition" }, zh: {} });
+            expect(lookups).to.deep.equal([[1000]]);
+        });
+
+        it("vjudge 题不查译文", async () => {
+            cacheQueryStub.onCall(0).resolves([]);
+            cacheQueryStub.onCall(1).resolves([{ problem_id: 1000, title: "加法", source: "POJ" }]);
+            const result = await ProblemService.getProblem(mockReq, { id: 1000, source: "POJ", after_contest: true });
+            expect(result.problem).to.not.have.property("i18n");
+            expect(lookups).to.deep.equal([]);
         });
     });
 
