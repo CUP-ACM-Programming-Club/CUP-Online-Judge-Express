@@ -4,7 +4,7 @@
 import { expect } from "chai";
 import { bindTemporarily } from "../setup/rebind-port";
 import { sampleFreeScoreSource, SampleFreeScoreSource, SampleFreeSubmission } from "../../application/ports/SampleFreeScoreSource";
-import SampleFreeScoreUseCases, { computeSampleFreeScores, scoreSubmission, parseCases } from "../../application/contest/SampleFreeScoreUseCases";
+import SampleFreeScoreUseCases, { computeSampleFreeScores, mergeSampleFreeScores, scoreSubmission, parseCases } from "../../application/contest/SampleFreeScoreUseCases";
 
 const sub = (over: Partial<SampleFreeSubmission>): SampleFreeSubmission => ({
 	solution_id: 1, user_id: "u1", num: 0, problem_id: 1000, result: 6, pass_point: 0, pass_rate: 0, cases: null, ...over
@@ -39,6 +39,12 @@ describe("去掉样例后的得分", function () {
 
 	it("旧提交全对、但这题测试点全是样例：标成 noNonSample，不当成真对", function () {
 		expect(scoreSubmission(sub({ result: 4, pass_point: 1, pass_rate: 1 }), samples, true)).to.deep.equal({ score: 1, basis: "noNonSample" });
+	});
+
+	it("旧判题机没写通过率（pass_rate 为 0）但记了通过的测试点数：用测试点数近似，不当成 0 分", function () {
+		expect(scoreSubmission(sub({ result: 6, pass_point: 2, pass_rate: 0 }), samples, false, 4)).to.deep.equal({ score: 0.5, basis: "approx" });
+		expect(scoreSubmission(sub({ result: 6, pass_point: 9, pass_rate: null }), samples, false, 4).score).to.equal(1);
+		expect(scoreSubmission(sub({ result: 6, pass_point: 2, pass_rate: 0 }), samples).score).to.equal(0);
 	});
 
 	it("坏的 cases 文本按旧提交处理", function () {
@@ -77,6 +83,33 @@ describe("去掉样例后的得分", function () {
 		expect(info[0].sampleCases).to.deep.equal(["sample"]);
 	});
 
+	it("多场合并：题目依次排开、同一账号合一行；没交过题的场次为 null，即使在名单里", function () {
+		const info = (id: number) => ({ contest_id: id, title: `t${id}`, start_time: "a", end_time: "b" });
+		const prob = (num: number, problem_id: number) => ({ num, problem_id, title: "x", sample_input: "" });
+		const none = new Map<number, Set<string>>();
+		const a = computeSampleFreeScores([prob(0, 1000), prob(1, 1001)], [
+			sub({ user_id: "u1", num: 0, result: 4 }), sub({ user_id: "u1", num: 1, problem_id: 1001, cases: cases(["1", 4], ["2", 6]) })
+		], [{ user_id: "u1", nick: "甲" }], ["u1", "u2"], none);
+		const b = computeSampleFreeScores([prob(0, 1000)], [
+			sub({ user_id: "U1", num: 0, result: 4 }), sub({ user_id: "u3", num: 0, result: 4 })
+		], [], ["u1", "u3"], none);
+		const m = mergeSampleFreeScores([
+			{ contest: info(2001), ...a }, { contest: info(2002), ...b }
+		]);
+		expect(m.problems.map(p => [p.contest_id, p.num])).to.deep.equal([[2001, 0], [2001, 1], [2002, 0]]);
+		const byId = Object.fromEntries(m.rows.map(r => [r.user_id, r]));
+		expect(Object.keys(byId).sort()).to.deep.equal(["u1", "u2", "u3"]);
+		expect(byId.u1.contestTotals).to.deep.equal([75, 100]);
+		expect(byId.u1.attendedAverage).to.equal(87.5);
+		expect(byId.u2.contestTotals).to.deep.equal([null, null]);
+		expect(byId.u2.attendedAverage).to.equal(0);
+		expect(byId.u3.contestTotals).to.deep.equal([null, 100]);
+		expect(byId.u3.scores).to.deep.equal([0, 0, 1]);
+		expect(byId.u3.attendedAverage).to.equal(100);
+		expect(byId.u3.total).to.be.closeTo(100 / 3, 1e-9);
+		expect(m.rows.map(r => r.rank)).to.deep.equal([1, 2, 3]);
+	});
+
 	describe("用例：权限与组装", function () {
 		let restore: () => void;
 		const fake: SampleFreeScoreSource = {
@@ -106,6 +139,19 @@ describe("去掉样例后的得分", function () {
 				expect(row.nick).to.equal("2025010590王雅宁");
 				expect(r.data.rows.map(x => x.user_id)).to.include("2026C002");
 			}
+		});
+
+		it("多场：缺任意一场的权限就整体拒绝，都有才返回合并表", async function () {
+			let err: any;
+			const maker = (...ids: number[]) => ({ session: { contest_maker: Object.fromEntries(ids.map(i => [`m${i}`, true])) } });
+			try { await SampleFreeScoreUseCases.getMergedScores(maker(1575), [1575, 1576]); } catch (e) { err = e; }
+			expect(err && err.statusCode).to.equal(403);
+			err = undefined;
+			try { await SampleFreeScoreUseCases.getMergedScores(maker(1575), [1575, NaN]); } catch (e) { err = e; }
+			expect(err && err.statusCode).to.equal(400);
+			const r = await SampleFreeScoreUseCases.getMergedScores(maker(1575, 1576), [1575, 1576, 1576]);
+			expect(r.data.contests).to.have.length(2);
+			expect(r.data.rows.find(x => x.user_id === "2026C001")!.contestTotals).to.deep.equal([50, 50]);
 		});
 
 		it("比赛号不合法返回 400", async function () {

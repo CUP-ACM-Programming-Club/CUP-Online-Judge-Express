@@ -111,10 +111,16 @@ router.post("/password/:cid", async (req: any, res: any) => {
 	}
 });
 
-// 去掉样例后的得分（每人每题取最高的非样例测试点通过比例），只给管理员 / 比赛管理员 / 该比赛出题人
+// 去掉样例后的得分（每人每题取最高的非样例测试点通过比例），只给管理员 / 比赛管理员 / 该比赛出题人。
+// :cid 可以是逗号分隔的多个比赛号（专题排名页），此时返回合并结果，要求对每一场都有权限
 router.get("/sample_free_score/:cid", async (req: any, res: any) => {
 	let cid = req.params.cid === undefined || isNaN(req.params.cid) ? -1 : parseInt(req.params.cid);
 	try {
+		if (String(req.params.cid).includes(",")) {
+			const cids = String(req.params.cid).split(",").map(v => /^\d+$/.test(v) ? Number(v) : NaN);
+			res.json(await SampleFreeScoreUseCases.getMergedScores(req, cids));
+			return;
+		}
 		res.json(await SampleFreeScoreUseCases.getContestScores(req, cid));
 	} catch (e) {
 		if (e instanceof HttpError) {
